@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+def vCode = (project.findProperty('vCode') ?: '1').toString().toInteger()
+
+android {
+    namespace 'app.blue.trailmap'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.blue.trailmap20261206'
+        minSdk 26
+        targetSdk 34
+        versionCode vCode
+        versionName "1.${vCode}"
+    }
+
+    signingConfigs {
+        fixed {
+            storeFile file('2026-12-06-blue-trailscope-v1.keystore')
+            storePassword 'trailmap'
+            keyAlias 'trailmap'
+            keyPassword 'trailmap'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
+        release {
+            signingConfig signingConfigs.fixed
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += "$buildDir/generated/webassets"
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
+
+def copyWeb = tasks.register('copyWeb', Copy) {
+    from(rootProject.projectDir) {
+        include '2026-12-06-blue-trailscope-v1.html'
+        include '2026-12-06-blue-trailscope-v1-icon.svg'
+        include 'leaflet/**'
+    }
+    into "$buildDir/generated/webassets/www"
+}
+preBuild.dependsOn copyWeb

@@ -1,15 +1,15 @@
-const SHELL_CACHE = '2026-12-06-blue-trailscope-v1-shell';
+const SHELL_CACHE = '2026-12-06-blue-trailscope-v2-shell';
 const SHELL = [
   '/',
   '/2026-12-06-blue-trailscope-v1.html',
   '/2026-12-06-blue-trailscope-v1.webmanifest',
   '/2026-12-06-blue-trailscope-v1-icon.svg',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
-  'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'
+  '/leaflet/leaflet.min.css',
+  '/leaflet/leaflet.min.js'
 ];
-const TILE_HOSTS = ['tile.opentopomap.org', 'tile.openstreetmap.org', 'server.arcgisonline.com'];
+const TILE_HOSTS = ['tile.opentopomap.org', 'tile.openstreetmap.org', 'server.arcgisonline.com', 's3.amazonaws.com'];
 const IMG_HOSTS = ['upload.wikimedia.org', 'inaturalist-open-data.s3.amazonaws.com', 'static.inaturalist.org'];
-const API_HOSTS = ['api.open-meteo.com', 'commons.wikimedia.org', 'api.inaturalist.org', 'nominatim.openstreetmap.org'];
+const API_HOSTS = ['api.open-meteo.com', 'commons.wikimedia.org', 'api.inaturalist.org', 'nominatim.openstreetmap.org', 'overpass-api.de', 'overpass.kumi.systems', 'overpass.private.coffee'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL_CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
@@ -64,5 +64,5 @@ self.addEventListener('fetch', e => {
   if (hostIn(url, TILE_HOSTS)) { e.respondWith(cacheFirst(req, 'ts-tiles')); return; }
   if (hostIn(url, IMG_HOSTS)) { e.respondWith(cacheFirst(req, 'ts-img')); return; }
   if (hostIn(url, API_HOSTS)) { e.respondWith(networkFirst(req, 'ts-api')); return; }
-  if (url.origin === self.location.origin || url.hostname === 'cdnjs.cloudflare.com') { e.respondWith(networkFirst(req, SHELL_CACHE)); }
+  if (url.origin === self.location.origin) { e.respondWith(networkFirst(req, SHELL_CACHE)); }
 });

@@ -1,0 +1,14 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/2026-12-06-blue-trailscope-v1.html" }
+  ],
+  "headers": [
+    {
+      "source": "/2026-12-06-blue-trailscope-v1-sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" },
+        { "key": "Service-Worker-Allowed", "value": "/" }
+      ]
+    }
+  ]
+}

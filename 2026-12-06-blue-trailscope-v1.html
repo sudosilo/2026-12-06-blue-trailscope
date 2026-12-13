@@ -72,6 +72,7 @@ input[type=text]{flex:1;min-width:0;border:1px solid var(--line);border-radius:1
 #gallery.open{display:flex}
 #gHead{padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;border-bottom:3px solid var(--blue);display:flex;flex-direction:column;gap:8px}
 #gHead .row b{flex:1;color:var(--blue);font-size:17px}
+#gSrc button{font-size:12.5px;padding:9px 1px}
 #gInfo{font-size:12.5px;color:var(--mute);height:16px}
 #grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;align-content:start}
 #grid button{border:0;padding:0;aspect-ratio:1;background:#e6ecf4;cursor:pointer;position:relative;overflow:hidden}
@@ -147,8 +148,11 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
     <div class="note" id="photoNote">Loading photos</div>
     <button class="btn" id="openGal">Open photo gallery</button>
     <button class="btn ghost" id="photoReload">Reload photos</button>
+    <div class="note">Photo keys. Paste a key and tap Save. Keys stay on this phone.</div>
+    <div class="row"><input type="text" id="mlyKey" placeholder="Mapillary client token" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="mlySave">Save</button></div>
+    <div class="row"><input type="text" id="flkKey" placeholder="Flickr API key" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="flkSave">Save</button></div>
     <div class="row"><input type="text" id="pxKey" placeholder="Pexels API key" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="pxSave">Save</button></div>
-    <div class="note" id="pxNote">Pexels needs a free key from pexels.com/api. Paste it here once and the app pulls Pexels photos for every park.</div>
+    <div class="note" id="pxNote">Mapillary and Flickr photos come with map spots. Pexels photos do not.</div>
     <div class="note">Photos come from people who posted them to Wikimedia Commons, iNaturalist, Flickr and other open photo sites. Photos tagged with a spot show as dots on the map.</div>
   </div></details>
 
@@ -171,7 +175,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
   </div></details>
 
   <details><summary>Credits</summary><div class="sec note">
-    Map data from OpenStreetMap contributors. Topo style OpenTopoMap. Satellite imagery Esri World Imagery. Elevation from the AWS Terrain Tiles open dataset, with Open-Meteo as a backup. Park search from Nominatim. Trails from the Overpass API. Photos from Wikimedia Commons, iNaturalist, Pexels, and Flickr and other sites through Openverse, credited to each photographer.
+    Map data from OpenStreetMap contributors. Topo style OpenTopoMap. Satellite imagery Esri World Imagery. Elevation from the AWS Terrain Tiles open dataset, with Open-Meteo as a backup. Park search from Nominatim. Trails from the Overpass API. Photos from Wikimedia Commons, iNaturalist, Mapillary, Flickr, Pexels, and other open photo sites through Openverse, credited to each photographer.
   </div></details>
 </aside>
 
@@ -187,7 +191,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
 <section id="gallery">
   <div id="gHead">
     <div class="row"><b>Photos</b><button class="ib" id="gClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="#1e63d6" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="seg" id="gSrc"><button data-s="all" class="on">All</button><button data-s="Commons">Commons</button><button data-s="iNaturalist">iNat</button><button data-s="Web">Flickr+</button><button data-s="Pexels">Pexels</button></div>
+    <div class="seg" id="gSrc"><button data-s="all" class="on">All</button><button data-s="Commons">Commons</button><button data-s="iNaturalist">iNat</button><button data-s="Flickr">Flickr</button><button data-s="Mapillary">Mapillary</button><button data-s="Pexels">Pexels</button></div>
     <div class="seg" id="gSort"><button data-o="top" class="on">Top</button><button data-o="near">Near me</button><button data-o="trail">On trail</button></div>
     <div id="gInfo"></div>
   </div>
@@ -521,6 +525,7 @@ async function fetchOpenverse(p){
    const site=String(x.source||'web').replace(/_/g,' ');
    out.push({id:'o'+x.id,src:x.thumbnail||x.url,big:x.url,lat:null,lon:null,source:'Web',site:site.charAt(0).toUpperCase()+site.slice(1),
     by:x.creator||'Unknown',title:x.title||'Photo',lic:((x.license||'')+' '+(x.license_version||'')).toUpperCase().trim(),date:'',link:x.foreign_landing_url||x.url,score:0});});
+  out.forEach(o=>{if(/flickr/i.test(o.site))o.source='Flickr';});
   if(!j.page_count||page>=j.page_count)break;
  }
  return out;
@@ -533,6 +538,39 @@ async function fetchINat(p){
   return {id:'i'+o.id,src:u.replace('/square.','/medium.'),big:u.replace('/square.','/large.'),lat:o.geojson.coordinates[1],lon:o.geojson.coordinates[0],source:'iNaturalist',
    by:(o.user&&(o.user.name||o.user.login))||'Unknown',title:(o.taxon&&(o.taxon.preferred_common_name||o.taxon.name))||o.species_guess||'Observation',
    lic:(ph.license_code||'all rights reserved').toUpperCase(),date:o.observed_on||'',link:'https://www.inaturalist.org/observations/'+o.id,score:(o.faves_count||0)+(o.cached_votes_total||0)};});
+}
+function bboxCells(b,size,maxCells){const [s,n,w,e]=b,cells=[];const ny=Math.max(1,Math.ceil((n-s)/size)),nx=Math.max(1,Math.ceil((e-w)/size));
+ for(let i=0;i<ny;i++)for(let k=0;k<nx;k++){if(cells.length>=maxCells)break;cells.push([s+(n-s)*i/ny,s+(n-s)*(i+1)/ny,w+(e-w)*k/nx,w+(e-w)*(k+1)/nx]);}return cells;}
+async function fetchMapillary(p){
+ const key=LS.get('mapillary','');if(!key)return [];
+ const out=[];
+ for(const c of bboxCells(p.bbox,0.09,9)){
+  const q=new URLSearchParams({access_token:key,fields:'id,thumb_256_url,thumb_1024_url,computed_geometry,geometry,captured_at,creator',bbox:c[2]+','+c[0]+','+c[3]+','+c[1],limit:'800'});
+  const r=await fetch('https://graph.mapillary.com/images?'+q);
+  if(!r.ok){if(r.status===401||r.status===403||r.status===400)$('pxNote').textContent='Mapillary did not accept that token.';break;}
+  const j=await r.json();
+  (j.data||[]).forEach(x=>{const g=(x.computed_geometry||x.geometry||{}).coordinates;if(!g||!x.thumb_256_url)return;
+   out.push({id:'m'+x.id,src:x.thumb_256_url,big:x.thumb_1024_url||x.thumb_256_url,lat:g[1],lon:g[0],source:'Mapillary',site:'Mapillary',
+    by:(x.creator&&x.creator.username)||'Mapillary contributor',title:'Trail and street view',lic:'CC BY-SA',date:x.captured_at?new Date(x.captured_at).toISOString().slice(0,10):'',link:'https://www.mapillary.com/app/?pKey='+x.id,score:0});});
+ }
+ if(out.length>600){const step=out.length/600;return Array.from({length:600},(_,i)=>out[Math.floor(i*step)]);}
+ return out;
+}
+const FLK_LIC={0:'All rights reserved',1:'CC BY-NC-SA',2:'CC BY-NC',3:'CC BY-NC-ND',4:'CC BY',5:'CC BY-SA',6:'CC BY-ND',7:'No known copyright',8:'US Government work',9:'CC0',10:'Public domain'};
+async function fetchFlickr(p){
+ const key=LS.get('flickr','');if(!key)return [];
+ const [s,n,w,e]=p.bbox,out=[];
+ for(let page=1;page<=4;page++){
+  const q=new URLSearchParams({method:'flickr.photos.search',api_key:key,bbox:w+','+s+','+e+','+n,has_geo:'1',extras:'geo,url_m,url_l,owner_name,date_taken,license',per_page:'250',page:String(page),sort:'interestingness-desc',content_type:'1',media:'photos',format:'json',nojsoncallback:'1'});
+  const r=await fetch('https://api.flickr.com/services/rest/?'+q);if(!r.ok)break;
+  const j=await r.json();
+  if(j.stat!=='ok'){$('pxNote').textContent='Flickr did not accept that key.';break;}
+  const ph=(j.photos&&j.photos.photo)||[];
+  ph.forEach((x,i)=>{if(!x.url_m)return;out.push({id:'f'+x.id,src:x.url_m,big:x.url_l||x.url_m,lat:+x.latitude,lon:+x.longitude,source:'Flickr',site:'Flickr',
+   by:x.ownername||'Unknown',title:x.title||'Photo',lic:FLK_LIC[x.license]||'',date:String(x.datetaken||'').slice(0,10),link:'https://www.flickr.com/photos/'+x.owner+'/'+x.id,score:Math.max(0,1000-(page-1)*250-i)/100});});
+  if(page>=(j.photos.pages||1))break;
+ }
+ return out;
 }
 async function fetchPexels(p){
  const key=LS.get('pexels','');if(!key)return [];
@@ -555,8 +593,11 @@ async function loadPhotos(force){
  let ph=force?null:LS.get(k,null);
  if(!ph||!ph.length){
   $('photoNote').textContent='Loading photos';
-  const rs=await Promise.allSettled([fetchCommons(p),fetchINat(p),fetchOpenverse(p),fetchPexels(p)]);
+  const rs=await Promise.allSettled([fetchCommons(p),fetchINat(p),fetchOpenverse(p),fetchPexels(p),fetchMapillary(p),fetchFlickr(p)]);
   ph=[].concat(...rs.map(x=>x.status==='fulfilled'?x.value:[]));
+  {const seen=new Set();ph=ph.filter(x=>!seen.has(x.id)&&seen.add(x.id));}
+  const fids=new Set(ph.filter(x=>x.id[0]==='f').map(x=>x.id.slice(1)));
+  ph=ph.filter(x=>!(x.id[0]==='o'&&x.source==='Flickr'&&(String(x.link).match(/\/(\d{6,})/)||[])[1]&&fids.has((String(x.link).match(/\/(\d{6,})/)||[])[1])));
   if(ph.length)LS.set(k,ph);
  }
  S.photos=ph||[];renderPhotoPins();
@@ -721,8 +762,9 @@ $('trlBtn').onclick=()=>openMenu('dTrails');
 $('picBtn').onclick=()=>openGallery();
 $('openGal').onclick=()=>{closeMenu();openGallery();};
 $('photoReload').onclick=()=>{S.photos=[];loadPhotos(true);};
-$('pxKey').value=LS.get('pexels','');
-$('pxSave').onclick=()=>{LS.set('pexels',$('pxKey').value.trim());$('pxNote').textContent=$('pxKey').value.trim()?'Key saved. Loading Pexels photos.':'Key removed.';S.photos=[];loadPhotos(true);};
+[['pxKey','pxSave','pexels','Pexels'],['mlyKey','mlySave','mapillary','Mapillary'],['flkKey','flkSave','flickr','Flickr']].forEach(a=>{
+ $(a[0]).value=LS.get(a[2],'');
+ $(a[1]).onclick=()=>{const v=$(a[0]).value.trim();LS.set(a[2],v);$('pxNote').textContent=v?(a[3]+' key saved. Loading photos.'):(a[3]+' key removed.');S.photos=[];loadPhotos(true);};});
 document.querySelectorAll('#baseSeg button').forEach(b=>b.onclick=()=>setBase(b.dataset.b));
 ['tTrails','tPois','tPhotos','tBound'].forEach(id=>$(id).onchange=applyToggles);
 const tg=LS.get('toggles',null);if(tg)Object.keys(tg).forEach(k=>{if($(k))$(k).checked=tg[k];});

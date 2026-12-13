@@ -1,6 +1,6 @@
 """Builds the bundled offline park file from OpenStreetMap map data.
 
-Usage: python3 2026-12-06-blue-trailscope-v1-parkdata.py MAP_XML BOUNDARY_XML OUT_JSON RELATION_ID
+Usage: python3 2026-12-06-blue-trailscope-v1-parkdata.py OUT_JSON RELATION_ID BOUNDARY_XML MAP_XML [MORE_MAP_XML ...]
 """
 import json
 import sys
@@ -35,8 +35,8 @@ def geom(ways, nodes, wid):
 
 
 def main():
-    map_xml, bound_xml, out, rid = sys.argv[1:5]
-    nodes, ways, rels = load([map_xml, bound_xml])
+    out, rid = sys.argv[1:3]
+    nodes, ways, rels = load(sys.argv[3:])
     o = {"boundary": [], "trails": [], "routes": [], "pois": []}
 
     members, _ = rels[rid]

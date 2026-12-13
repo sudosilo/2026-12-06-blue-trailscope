@@ -1,4 +1,4 @@
-const SHELL_CACHE = '2026-12-06-blue-trailscope-v6-shell';
+const SHELL_CACHE = '2026-12-06-blue-trailscope-v7-shell';
 const SHELL = [
   './',
   './2026-12-06-blue-trailscope-v1.html',
@@ -10,7 +10,7 @@ const SHELL = [
 ];
 const TILE_HOSTS = ['tile.opentopomap.org', 'tile.openstreetmap.org', 'server.arcgisonline.com', 's3.amazonaws.com'];
 const IMG_HOSTS = ['upload.wikimedia.org', 'inaturalist-open-data.s3.amazonaws.com', 'static.inaturalist.org', 'staticflickr.com', 'images.pexels.com', 'fbcdn.net'];
-const API_HOSTS = ['api.open-meteo.com', 'commons.wikimedia.org', 'api.inaturalist.org', 'nominatim.openstreetmap.org', 'api.openverse.org', 'api.pexels.com', 'graph.mapillary.com', 'api.flickr.com', 'api.openstreetmap.org', 'overpass-api.de', 'overpass.kumi.systems', 'overpass.private.coffee'];
+const API_HOSTS = ['api.open-meteo.com', 'commons.wikimedia.org', 'api.inaturalist.org', 'nominatim.openstreetmap.org', 'api.openverse.org', 'api.pexels.com', 'graph.mapillary.com', 'api.flickr.com', 'carto.nationalmap.gov', 'maps.clarkcountynv.gov', 'api.openstreetmap.org', 'overpass-api.de', 'overpass.kumi.systems', 'overpass.private.coffee'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL_CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));

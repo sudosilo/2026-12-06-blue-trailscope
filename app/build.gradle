@@ -61,6 +61,7 @@ def copyWeb = tasks.register('copyWeb', Copy) {
         include '2026-12-06-blue-trailscope-v1.html'
         include '2026-12-06-blue-trailscope-v1-icon.svg'
         include 'leaflet/**'
+        include 'parks/**'
     }
     into "$buildDir/generated/webassets/www"
 }

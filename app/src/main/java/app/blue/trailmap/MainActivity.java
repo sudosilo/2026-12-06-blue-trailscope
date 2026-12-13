@@ -234,6 +234,7 @@ public class MainActivity extends Activity {
             if (code != 200) return code;
             String ct = c.getContentType();
             if (ct == null) ct = "application/octet-stream";
+            if (url.contains("/interpreter") && !ct.toLowerCase(Locale.US).contains("json")) return 502;
             File tmp = File.createTempFile("dl", ".tmp", netDir);
             try (InputStream in = new BufferedInputStream(c.getInputStream());
                  OutputStream out = new FileOutputStream(tmp)) {

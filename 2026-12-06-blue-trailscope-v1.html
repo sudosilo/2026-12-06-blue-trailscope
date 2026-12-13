@@ -205,8 +205,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
 (function(){
 'use strict';
 const KEY='2026-12-06-blue-trailscope-v1';
-const DEFAULT_Q='Silver Falls State Park, Oregon';
-const FALLBACK={name:'Silver Falls State Park',display:'Silver Falls State Park, Oregon',osm_type:null,osm_id:null,bbox:[44.82,44.92,-122.72,-122.58],lat:44.8777,lon:-122.6556};
+const FALLBACK={name:'Silver Falls State Park',display:'Silver Falls State Park, Oregon',osm_type:'relation',osm_id:1438880,bbox:[44.8277,44.9042,-122.6824,-122.5903],lat:44.8777,lon:-122.6556};
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem(KEY+':'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(KEY+':'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const R=6371000,rad=x=>x*Math.PI/180;
@@ -280,7 +279,35 @@ function toPark(r){let b=r.boundingbox.map(Number);if(r.osm_type==='node'||Math.
  return {name:r.name||String(r.display_name).split(',')[0],display:r.display_name,osm_type:r.osm_type,osm_id:r.osm_id,bbox:b,lat:+r.lat,lon:+r.lon};}
 async function nominatim(q){const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q='+encodeURIComponent(q),{headers:{'Accept-Language':'en'}});if(!r.ok)throw new Error('search '+r.status);return r.json();}
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-async function overpass(q){let err;for(const u of OVERPASS){try{const r=await fetch(u+'?data='+encodeURIComponent(q));if(!r.ok)throw new Error('overpass '+r.status);return await r.json();}catch(e){err=e;}}throw err;}
+async function overpass(q){let err;for(const u of OVERPASS){try{const r=await fetch(u+'?data='+encodeURIComponent(q));if(!r.ok)throw new Error('overpass '+r.status);
+ const j=await r.json();if(!Array.isArray(j.elements)||(j.remark&&/error|timed out|out of memory/i.test(j.remark)))throw new Error('overpass bad');return j;}catch(e){err=e;}}throw err;}
+function xmlTags(el){const t={};el.querySelectorAll(':scope > tag').forEach(x=>{t[x.getAttribute('k')]=x.getAttribute('v');});return t;}
+async function osmApi(p){
+ const [s,n,w,e]=p.bbox;if((n-s)*(e-w)>0.24)throw new Error('area too big');
+ const get=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('osm '+r.status);const d=new DOMParser().parseFromString(await r.text(),'application/xml');if(d.querySelector('parsererror'))throw new Error('osm xml');return d;};
+ const docs=[await get('https://api.openstreetmap.org/api/0.6/map?bbox='+w+','+s+','+e+','+n)];
+ if(p.osm_type==='relation'||p.osm_type==='way'){try{docs.push(await get('https://api.openstreetmap.org/api/0.6/'+p.osm_type+'/'+p.osm_id+'/full'));}catch(x){}}
+ const nodes={},ways={},rels={};
+ docs.forEach(d=>{d.querySelectorAll('osm > node').forEach(x=>{nodes[x.getAttribute('id')]={lat:+x.getAttribute('lat'),lon:+x.getAttribute('lon'),tags:xmlTags(x)};});
+  d.querySelectorAll('osm > way').forEach(x=>{ways[x.getAttribute('id')]={nds:Array.from(x.querySelectorAll('nd')).map(y=>y.getAttribute('ref')),tags:xmlTags(x)};});
+  d.querySelectorAll('osm > relation').forEach(x=>{rels[x.getAttribute('id')]={members:Array.from(x.querySelectorAll('member')).map(y=>({type:y.getAttribute('type'),ref:y.getAttribute('ref'),role:y.getAttribute('role')})),tags:xmlTags(x)};});});
+ const geo=id=>{const w=ways[id];if(!w)return null;const g=w.nds.map(r=>nodes[r]).filter(Boolean).map(q=>({lat:q.lat,lon:q.lon}));return g.length>1?g:null;};
+ const els=[],TR=/^(path|footway|track|bridleway|steps)$/;
+ Object.keys(ways).forEach(id=>{const t=ways[id].tags,g=geo(id);if(!g)return;
+  if(p.osm_type==='way'&&String(id)===String(p.osm_id)){els.push({type:'way',id:+id,tags:{},geometry:g});return;}
+  if(TR.test(t.highway||''))els.push({type:'way',id:+id,tags:t,geometry:g});
+  else if(t.waterway==='waterfall'||t.amenity==='parking'){const c=g.reduce((a,q)=>[a[0]+q.lat/g.length,a[1]+q.lon/g.length],[0,0]);els.push({type:'way',id:+id,tags:t,center:{lat:c[0],lon:c[1]}});}});
+ Object.keys(rels).forEach(id=>{const r=rels[id];if(!(/^(hiking|foot)$/.test(r.tags.route||'')||(p.osm_type==='relation'&&String(id)===String(p.osm_id))))return;
+  els.push({type:'relation',id:+id,tags:r.tags,members:r.members.filter(m=>m.type==='way').map(m=>({type:'way',role:m.role,geometry:geo(m.ref)}))});});
+ Object.keys(nodes).forEach(id=>{const q=nodes[id],t=q.tags;if(t.waterway==='waterfall'||t.highway==='trailhead'||t.tourism==='viewpoint'||t.natural==='peak'||/^(toilets|drinking_water|parking)$/.test(t.amenity||''))els.push({type:'node',id:+id,lat:q.lat,lon:q.lon,tags:t});});
+ return {elements:els};
+}
+async function bundled(p){if(!p.osm_type)throw new Error('none');const r=await fetch('parks/2026-12-06-blue-trailscope-v1-'+p.osm_type+p.osm_id+'.json');if(!r.ok)throw new Error('none');const o=await r.json();if(!o.trails||!o.trails.length)throw new Error('empty');return o;}
+async function fetchTrails(p){
+ try{const o=parseOSM(await overpass(buildQuery(p,true)),p);if(o.trails.length)return o;}catch(e){}
+ try{const o=parseOSM(await overpass(buildQuery(p,false)),p);if(o.trails.length)return o;}catch(e){}
+ const o=parseOSM(await osmApi(p),p);if(o.trails.length)return o;throw new Error('no trails');
+}
 function buildQuery(p,useArea){
  const [s,n,w,e]=p.bbox;let head='',area='',f='('+s+','+w+','+n+','+e+')';
  if(p.osm_type==='relation'){head='rel('+p.osm_id+');out geom;';if(useArea){area='area(id:'+(3600000000+Number(p.osm_id))+')->.p;';f='(area.p)';}}
@@ -317,18 +344,17 @@ async function loadPark(p,force){
  S.park=p;LS.set('park',p);
  $('parkName').textContent=p.name;
  map.fitBounds([[p.bbox[0],p.bbox[2]],[p.bbox[1],p.bbox[3]]]);
- const k=parkKey(p);let osm=force?null:LS.get('osm:'+k,null);
+ const k=parkKey(p);let osm=force?null:LS.get('osm:'+k,null);let failed=false;
+ if(osm&&!(osm.trails&&osm.trails.length))osm=null;
+ if(!osm&&!force){try{osm=await bundled(p);}catch(e){osm=null;}}
  if(!osm){
   status('Loading trails');
-  try{
-   let j=await overpass(buildQuery(p,true));osm=parseOSM(j,p);
-   if(!osm.trails.length&&p.osm_type){j=await overpass(buildQuery(p,false));osm=parseOSM(j,p);}
-   if(!LS.set('osm:'+k,osm))toast('Park is too big to save for offline');
-  }catch(e){status('Could not load trails. Check signal and reload the park.');osm={boundary:[],trails:[],routes:[],pois:[]};}
+  try{osm=await fetchTrails(p);LS.set('osm:'+k,osm);}
+  catch(e){try{osm=await bundled(p);}catch(x){failed=true;osm={boundary:[],trails:[],routes:[],pois:[]};}}
  }
  S.osm=osm;renderPark();
  if(osm.boundary.length){const b=L.latLngBounds([].concat(...osm.boundary));if(b.isValid())map.fitBounds(b,{padding:[20,20]});}
- status((navigator.onLine?'Online':'Offline, using saved data')+' · '+trailGroups().length+' trails');
+ status(failed?'Trail servers are busy. Open the menu and reload this park.':((navigator.onLine?'Online':'Offline')+' · '+trailGroups().length+' trails'));
  loadPhotos(force);
  updateOffNote();
 }
@@ -498,7 +524,7 @@ async function loadPhotos(force){
  $('photoNote').textContent=S.photos.length?(S.photos.length.toLocaleString()+' photos in this area'):'No photos found. Reload with signal.';
 }
 function renderPhotoPins(){G.photos.clearLayers();
- S.photos.forEach(ph=>L.circleMarker([ph.lat,ph.lon],{radius:5,color:'#1e63d6',weight:2,fillColor:'#fff',fillOpacity:1,renderer:rend}).on('click',()=>openLB(ph)).addTo(G.photos));}
+ S.photos.forEach(ph=>L.circleMarker([ph.lat,ph.lon],{radius:3.5,color:'#1e63d6',weight:1.5,opacity:.8,fillColor:'#fff',fillOpacity:.9,renderer:rend}).on('click',()=>openLB(ph)).addTo(G.photos));}
 let gSrc='all',gSort='top';
 function openGallery(sort){if(sort){gSort=sort;}document.querySelectorAll('#gSort button').forEach(b=>b.classList.toggle('on',b.dataset.o===gSort));$('gallery').classList.add('open');renderGrid();}
 function nearLine(ph,pts,m){for(const q of pts)if(hav(q,[ph.lat,ph.lon])<m)return true;return false;}
@@ -671,7 +697,7 @@ async function boot(){
  renderHikes();
  const live=LS.get('liverec',null);if(live&&live.pts)startRec(live);
  let p=LS.get('park',null);
- if(!p){status('Finding park');try{const rs=await nominatim(DEFAULT_Q);const pick=rs.find(r=>/park|reserve|protected/.test((r.type||'')+(r.category||'')))||rs[0];p=pick?toPark(pick):FALLBACK;}catch(e){p=FALLBACK;}}
+ if(!p||!p.osm_type)p=FALLBACK;
  loadPark(p);
 }
 if(!NATIVE&&'serviceWorker' in navigator)navigator.serviceWorker.register('2026-12-06-blue-trailscope-v1-sw.js').catch(()=>{});

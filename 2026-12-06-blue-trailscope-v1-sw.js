@@ -1,11 +1,12 @@
-const SHELL_CACHE = '2026-12-06-blue-trailscope-v5-shell';
+const SHELL_CACHE = '2026-12-06-blue-trailscope-v6-shell';
 const SHELL = [
-  '/',
-  '/2026-12-06-blue-trailscope-v1.html',
-  '/2026-12-06-blue-trailscope-v1.webmanifest',
-  '/2026-12-06-blue-trailscope-v1-icon.svg',
-  '/leaflet/leaflet.min.css',
-  '/leaflet/leaflet.min.js'
+  './',
+  './2026-12-06-blue-trailscope-v1.html',
+  './2026-12-06-blue-trailscope-v1.webmanifest',
+  './2026-12-06-blue-trailscope-v1-icon.svg',
+  './leaflet/leaflet.min.css',
+  './leaflet/leaflet.min.js',
+  './parks/2026-12-06-blue-trailscope-v1-relation1438880.json'
 ];
 const TILE_HOSTS = ['tile.opentopomap.org', 'tile.openstreetmap.org', 'server.arcgisonline.com', 's3.amazonaws.com'];
 const IMG_HOSTS = ['upload.wikimedia.org', 'inaturalist-open-data.s3.amazonaws.com', 'static.inaturalist.org', 'staticflickr.com', 'images.pexels.com', 'fbcdn.net'];
@@ -50,7 +51,7 @@ async function networkFirst(req, name) {
     const hit = await caches.match(req);
     if (hit) return hit;
     if (req.mode === 'navigate') {
-      const page = await caches.match('/2026-12-06-blue-trailscope-v1.html');
+      const page = await caches.match(new URL('./2026-12-06-blue-trailscope-v1.html', self.registration.scope).href);
       if (page) return page;
     }
     return new Response('', { status: 504 });

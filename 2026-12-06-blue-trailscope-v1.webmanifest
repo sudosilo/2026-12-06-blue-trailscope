@@ -1,11 +1,11 @@
 {
   "name": "Trail Map",
   "short_name": "Trail Map",
-  "start_url": "/",
+  "start_url": "./2026-12-06-blue-trailscope-v1.html",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#1e63d6",
   "icons": [
-    { "src": "/2026-12-06-blue-trailscope-v1-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "2026-12-06-blue-trailscope-v1-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }

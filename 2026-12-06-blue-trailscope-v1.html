@@ -69,15 +69,15 @@ input[type=text]{flex:1;min-width:0;border:1px solid var(--line);border-radius:1
 #prof{flex:1;width:100%;min-height:0;touch-action:none}
 #sheetBtns{display:flex;gap:6px;height:40px}
 #sheetBtns .btn{flex:1;padding:6px;font-size:13px}
-#gallery{position:fixed;inset:0;background:#fff;z-index:1700;display:none;flex-direction:column}
-#gallery.open{display:flex}
+#gallery{position:fixed;top:0;right:0;bottom:0;width:min(80vw,340px);background:#fff;z-index:1700;display:flex;flex-direction:column;border-left:4px solid var(--blue);box-shadow:-4px 0 18px rgba(0,0,0,.18);transform:translateX(104%);transition:transform .2s ease}
+#gallery.open{transform:none}
 #gHead{padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;border-bottom:3px solid var(--blue);display:flex;flex-direction:column;gap:8px}
 #gHead .row b{flex:1;color:var(--blue);font-size:17px}
-#gSrc button{font-size:12.5px;padding:9px 1px}
+#gSort button{font-size:13px;padding:8px 2px}
 #gInfo{font-size:12.5px;color:var(--mute);height:16px}
-#grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;align-content:start}
-#grid button{border:0;padding:0;aspect-ratio:1;background:#e6ecf4;cursor:pointer;position:relative;overflow:hidden}
-#grid img{width:100%;height:100%;object-fit:cover;display:block}
+#grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(2,1fr);gap:3px;padding:3px;align-content:start}
+#grid button{border:0;padding:0;height:min(38vw,165px);background:#e6ecf4;cursor:pointer;position:relative;overflow:hidden}
+#grid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 #grid i{position:absolute;left:0;bottom:0;right:0;background:rgba(30,99,214,.85);color:#fff;font-size:10px;font-style:normal;padding:1px 3px;text-align:left;white-space:nowrap;overflow:hidden}
 #lb{position:fixed;inset:0;background:#fff;z-index:1800;display:none;flex-direction:column}
 #lb.open{display:flex}
@@ -110,6 +110,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
   <button class="fb" id="locBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Me</button>
   <button class="fb" id="recBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg><span id="recLbl">Record</span></button>
   <button class="fb" id="picBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/></svg>Photos</button>
+  <button class="fb" id="albBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>Album</button>
   <button class="fb" id="trlBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20l5-9 4 5 3-4 4 8"/></svg>Trails</button>
 </div>
 
@@ -136,7 +137,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
     <label class="tg">Trails<span class="sw"><input type="checkbox" id="tTrails" checked><span></span></span></label>
     <label class="tg">Official agency trails (green)<span class="sw"><input type="checkbox" id="tOfficial" checked><span></span></span></label>
     <label class="tg">Waterfalls, trailheads, restrooms<span class="sw"><input type="checkbox" id="tPois" checked><span></span></span></label>
-    <label class="tg">Photo spots<span class="sw"><input type="checkbox" id="tPhotos" checked><span></span></span></label>
+    <label class="tg">Photos on the map<span class="sw"><input type="checkbox" id="tPhotos" checked><span></span></span></label>
     <label class="tg">Park outline<span class="sw"><input type="checkbox" id="tBound" checked><span></span></span></label>
     <div class="note">Press and hold anywhere on the map to get the ground elevation at that spot.</div>
   </div></details>
@@ -194,7 +195,6 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
 <section id="gallery">
   <div id="gHead">
     <div class="row"><b>Photos</b><button class="ib" id="gClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="#1e63d6" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="seg" id="gSrc"><button data-s="all" class="on">All</button><button data-s="Commons">Commons</button><button data-s="iNaturalist">iNat</button><button data-s="Flickr">Flickr</button><button data-s="Mapillary">Mapillary</button><button data-s="Pexels">Pexels</button></div>
     <div class="seg" id="gSort"><button data-o="top" class="on">Top</button><button data-o="near">Near me</button><button data-o="trail">On trail</button></div>
     <div id="gInfo"></div>
   </div>
@@ -411,7 +411,7 @@ function renderTrailList(){
 }
 function applyToggles(){
  const t=(id,g)=>{if($(id).checked){if(!map.hasLayer(g))map.addLayer(g);}else map.removeLayer(g);};
- t('tTrails',G.trails);t('tTrails',G.routes);t('tOfficial',G.official);t('tPois',G.pois);t('tPhotos',G.photos);t('tBound',G.bound);
+ $('picBtn').classList.toggle('on',$('tPhotos').checked);t('tTrails',G.trails);t('tTrails',G.routes);t('tOfficial',G.official);t('tPois',G.pois);t('tPhotos',G.photos);t('tBound',G.bound);
  LS.set('toggles',{tOfficial:$('tOfficial').checked,tTrails:$('tTrails').checked,tPois:$('tPois').checked,tPhotos:$('tPhotos').checked,tBound:$('tBound').checked});
 }
 
@@ -549,7 +549,7 @@ function commonsItem(pg){
  const ii=pg.imageinfo&&pg.imageinfo[0],co=pg.coordinates&&pg.coordinates[0];if(!ii||!ii.thumburl)return null;
  if(!/^image\/(jpeg|png|webp)/.test(ii.mime||''))return null;
  const m=ii.extmetadata||{};
- return {id:'c'+pg.pageid,src:ii.thumburl,big:ii.thumburl.replace(/\/480px-/,'/1280px-'),lat:co?co.lat:null,lon:co?co.lon:null,source:'Commons',site:'Wikimedia Commons',
+ return {id:'c'+pg.pageid,src:ii.thumburl.replace(/\/480px-/,'/300px-'),big:ii.thumburl.replace(/\/480px-/,'/1280px-'),lat:co?co.lat:null,lon:co?co.lon:null,source:'Commons',site:'Wikimedia Commons',
   by:strip(m.Artist&&m.Artist.value)||'Unknown',title:strip(m.ImageDescription&&m.ImageDescription.value).slice(0,140)||String(pg.title||'').replace(/^File:/,'').replace(/\.[a-z]+$/i,''),
   lic:strip(m.LicenseShortName&&m.LicenseShortName.value),date:strip(m.DateTimeOriginal&&m.DateTimeOriginal.value).slice(0,10),link:ii.descriptionurl||'',score:0};
 }
@@ -592,7 +592,7 @@ async function fetchINat(p){
  const q=new URLSearchParams({photos:'true',geo:'true',per_page:'200',order_by:'votes',swlat:s,swlng:w,nelat:n,nelng:e});
  const j=await (await fetch('https://api.inaturalist.org/v1/observations?'+q)).json();
  return (j.results||[]).filter(o=>o.photos&&o.photos.length&&o.geojson&&!o.obscured).map(o=>{const ph=o.photos[0],u=ph.url||'';
-  return {id:'i'+o.id,src:u.replace('/square.','/medium.'),big:u.replace('/square.','/large.'),lat:o.geojson.coordinates[1],lon:o.geojson.coordinates[0],source:'iNaturalist',
+  return {id:'i'+o.id,src:u.replace('/square.','/small.'),big:u.replace('/square.','/large.'),lat:o.geojson.coordinates[1],lon:o.geojson.coordinates[0],source:'iNaturalist',
    by:(o.user&&(o.user.name||o.user.login))||'Unknown',title:(o.taxon&&(o.taxon.preferred_common_name||o.taxon.name))||o.species_guess||'Observation',
    lic:(ph.license_code||'all rights reserved').toUpperCase(),date:o.observed_on||'',link:'https://www.inaturalist.org/observations/'+o.id,score:(o.faves_count||0)+(o.cached_votes_total||0)};});
 }
@@ -646,7 +646,7 @@ async function fetchPexels(p){
  return out;
 }
 async function loadPhotos(force){
- const p=S.park,k='photos2:'+parkKey(p);
+ const p=S.park,k='photos3:'+parkKey(p);
  let ph=force?null:LS.get(k,null);
  if(!ph||!ph.length){
   $('photoNote').textContent='Loading photos';
@@ -667,22 +667,27 @@ let gSrc='all',gSort='top';
 function openGallery(sort){if(sort){gSort=sort;}document.querySelectorAll('#gSort button').forEach(b=>b.classList.toggle('on',b.dataset.o===gSort));$('gallery').classList.add('open');renderGrid();}
 function nearLine(ph,pts,m){for(const q of pts)if(hav(q,[ph.lat,ph.lon])<m)return true;return false;}
 function renderGrid(){
- let list=S.photos.filter(p=>gSrc==='all'||p.source===gSrc);let info='';
+ let list=S.photos.slice();let info='';
  if(gSort==='near'){if(S.pos){list=list.filter(x=>x.lat!=null).sort((a,b)=>hav(S.pos,[a.lat,a.lon])-hav(S.pos,[b.lat,b.lon]));info='Closest to you first';}else info='Tap Me on the map to turn on GPS for this sort';}
- else if(gSort==='trail'){if(S.prof){list=list.filter(p=>p.lat!=null&&nearLine(p,S.prof.pts,150));info='Within about five hundred feet of '+S.sel.title;}else{list=[];info='Pick a trail first, then tap Photos on trail';}}
- else{list=list.slice().sort((a,b)=>(b.score||0)-(a.score||0));info='Most liked first';}
+ else if(gSort==='trail'){if(S.prof){list=list.filter(p=>p.lat!=null&&nearLine(p,S.prof.pts,150));info='Within about five hundred feet of '+S.sel.title;}else{list=[];info='Tap a trail on the map first';}}
+ else{const by={};list.slice().sort((a,b)=>(b.score||0)-(a.score||0)).forEach(x=>{(by[x.source]=by[x.source]||[]).push(x);});
+  const qs=Object.values(by);list=[];while(qs.some(q=>q.length))qs.forEach(q=>{if(q.length)list.push(q.shift());});info='Best of everything';}
  $('gInfo').textContent=info+' · '+list.length.toLocaleString()+' photos';
- const g=$('grid');g.innerHTML='';
- list.forEach(ph=>{const b=document.createElement('button');const im=document.createElement('img');im.loading='lazy';im.alt='';im.src=ph.src;im.onerror=()=>{b.style.display='none';};
-  const i=document.createElement('i');i.textContent=ph.title;b.appendChild(im);b.appendChild(i);b.onclick=()=>openLB(ph);g.appendChild(b);});
+ const g=$('grid');g.innerHTML='';g.scrollTop=0;S.gList=list;S.gShown=0;moreGrid();
 }
-document.querySelectorAll('#gSrc button').forEach(b=>b.onclick=()=>{gSrc=b.dataset.s;document.querySelectorAll('#gSrc button').forEach(x=>x.classList.toggle('on',x===b));renderGrid();});
+function moreGrid(){
+ const g=$('grid'),list=S.gList||[],end=Math.min(list.length,S.gShown+40);
+ for(let k=S.gShown;k<end;k++){const ph=list[k];const b=document.createElement('button');const im=document.createElement('img');im.loading='lazy';im.decoding='async';im.alt='';im.src=ph.src;im.onerror=()=>{b.style.display='none';};
+  const i=document.createElement('i');i.textContent=ph.title;b.appendChild(im);b.appendChild(i);b.onclick=()=>openLB(ph);g.appendChild(b);}
+ S.gShown=end;
+}
 document.querySelectorAll('#gSort button').forEach(b=>b.onclick=()=>{gSort=b.dataset.o;document.querySelectorAll('#gSort button').forEach(x=>x.classList.toggle('on',x===b));renderGrid();});
 $('gClose').onclick=()=>$('gallery').classList.remove('open');
+$('grid').addEventListener('scroll',()=>{const g=$('grid');if(g.scrollTop+g.clientHeight>g.scrollHeight-400&&S.gShown<(S.gList||[]).length)moreGrid();},{passive:true});
 let lbPh=null;
 function openLB(ph){lbPh=ph;const im=$('lbImg');im.src=ph.src;const big=new Image();big.onload=()=>{if(lbPh===ph)im.src=ph.big;};big.src=ph.big;
  const has=ph.lat!=null;
- $('lbCap').innerHTML='<b>'+esc(ph.title)+'</b><br>Photo by '+esc(ph.by)+'<br>'+esc(ph.site||ph.source)+(ph.lic?' · '+esc(ph.lic):'')+(ph.date?' · '+esc(ph.date):'')+'<br><span id="lbEl">'+(has?'Elevation loading':'The photographer did not tag where this was taken')+'</span>'+(has?esc(distFromMe([ph.lat,ph.lon])):'');
+ $('lbCap').innerHTML='<b>'+esc(ph.title)+'</b><br>Photo by '+esc(ph.by)+(ph.lic?'<br>'+esc(ph.lic):'')+(ph.date?' · '+esc(ph.date):'')+'<br><span id="lbEl">'+(has?'Elevation loading':'The photographer did not tag where this was taken')+'</span>'+(has?esc(distFromMe([ph.lat,ph.lon])):'');
  $('lbMap').disabled=!has;$('lbMap').style.opacity=has?'1':'.4';
  if(has)elev([[ph.lat,ph.lon]]).then(v=>{const x=$('lbEl');if(x&&lbPh===ph)x.textContent='Taken near '+ft(v[0])+' elevation';}).catch(()=>{const x=$('lbEl');if(x)x.textContent='';});
  $('lbSrc').href=ph.link||'#';$('lb').classList.add('open');}
@@ -816,7 +821,8 @@ function openMenu(sec){$('menu').classList.add('open');$('scrim').style.display=
 function closeMenu(){$('menu').classList.remove('open');$('scrim').style.display='none';}
 $('menuBtn').onclick=()=>openMenu();$('menuClose').onclick=closeMenu;$('scrim').onclick=closeMenu;
 $('trlBtn').onclick=()=>openMenu('dTrails');
-$('picBtn').onclick=()=>openGallery();
+$('picBtn').onclick=()=>{$('tPhotos').checked=!$('tPhotos').checked;applyToggles();};
+$('albBtn').onclick=()=>{if($('gallery').classList.contains('open'))$('gallery').classList.remove('open');else openGallery();};
 $('openGal').onclick=()=>{closeMenu();openGallery();};
 $('photoReload').onclick=()=>{S.photos=[];loadPhotos(true);};
 [['pxKey','pxSave','pexels','Pexels'],['mlyKey','mlySave','mapillary','Mapillary'],['flkKey','flkSave','flickr','Flickr']].forEach(a=>{

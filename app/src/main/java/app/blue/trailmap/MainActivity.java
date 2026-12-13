@@ -62,6 +62,8 @@ public class MainActivity extends Activity {
     private WebViewAssetLoader assets;
     private File netDir;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final AtomicInteger fails = new AtomicInteger();
+    private volatile long nativeOffUntil = 0;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -174,20 +176,24 @@ public class MainActivity extends Activity {
         if (!"GET".equalsIgnoreCase(r.getMethod())) return null;
 
         String url = u.toString();
-        if (cacheFirst(host) && has(url)) return serve(url);
-        if (online()) {
-            try {
-                int code = download(url, r.getRequestHeaders());
-                if (code == 200) return serve(url);
-                if (has(url)) return serve(url);
-                return error(code);
-            } catch (Exception e) {
-                if (has(url)) return serve(url);
-                return error(504);
+        boolean cached = has(url);
+        if (cacheFirst(host) && cached) return serve(url);
+        if (!online()) return cached ? serve(url) : null;
+        if (System.currentTimeMillis() < nativeOffUntil) return cached ? serve(url) : null;
+        try {
+            int code = download(url, r.getRequestHeaders());
+            if (code == 200) {
+                fails.set(0);
+                return serve(url);
             }
+            return cached ? serve(url) : null;
+        } catch (Exception e) {
+            if (fails.incrementAndGet() >= 6) {
+                nativeOffUntil = System.currentTimeMillis() + 60000;
+                fails.set(0);
+            }
+            return cached ? serve(url) : null;
         }
-        if (has(url)) return serve(url);
-        return error(504);
     }
 
     private static String hash(String s) {
@@ -229,7 +235,7 @@ public class MainActivity extends Activity {
         }
         HttpURLConnection c = (HttpURLConnection) new URL(reqUrl).openConnection();
         if (auth != null) c.setRequestProperty("Authorization", auth);
-        c.setConnectTimeout(15000);
+        c.setConnectTimeout(8000);
         c.setReadTimeout(url.contains("overpass") ? 120000 : 30000);
         c.setInstanceFollowRedirects(true);
         c.setRequestProperty("User-Agent", UA);

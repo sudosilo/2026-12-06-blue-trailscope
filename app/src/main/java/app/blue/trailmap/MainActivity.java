@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     static final String UA = "TrailMapAndroid/1.0 (personal offline hiking map)";
     static final String[] CACHE_FIRST = {
             "tile.opentopomap.org", "tile.openstreetmap.org", "server.arcgisonline.com",
-            "s3.amazonaws.com", "upload.wikimedia.org", "static.inaturalist.org"
+            "s3.amazonaws.com", "upload.wikimedia.org", "static.inaturalist.org", "staticflickr.com"
     };
 
     private WebView web;

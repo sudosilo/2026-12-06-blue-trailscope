@@ -147,7 +147,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
     <div class="note" id="photoNote">Loading photos</div>
     <button class="btn" id="openGal">Open photo gallery</button>
     <button class="btn ghost" id="photoReload">Reload photos</button>
-    <div class="note">Photos come from people who posted them to Wikimedia Commons and iNaturalist with a location inside this area.</div>
+    <div class="note">Photos come from people who posted them to Wikimedia Commons, iNaturalist, Flickr and other open photo sites. Photos tagged with a spot show as dots on the map.</div>
   </div></details>
 
   <details id="dHikes"><summary>My hikes</summary><div class="sec">
@@ -169,7 +169,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
   </div></details>
 
   <details><summary>Credits</summary><div class="sec note">
-    Map data from OpenStreetMap contributors. Topo style OpenTopoMap. Satellite imagery Esri World Imagery. Elevation from the AWS Terrain Tiles open dataset, with Open-Meteo as a backup. Park search from Nominatim. Trails from the Overpass API. Photos from Wikimedia Commons and iNaturalist, credited to each photographer.
+    Map data from OpenStreetMap contributors. Topo style OpenTopoMap. Satellite imagery Esri World Imagery. Elevation from the AWS Terrain Tiles open dataset, with Open-Meteo as a backup. Park search from Nominatim. Trails from the Overpass API. Photos from Wikimedia Commons, iNaturalist, and Flickr and other sites through Openverse, credited to each photographer.
   </div></details>
 </aside>
 
@@ -185,7 +185,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
 <section id="gallery">
   <div id="gHead">
     <div class="row"><b>Photos</b><button class="ib" id="gClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="#1e63d6" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="seg" id="gSrc"><button data-s="all" class="on">All</button><button data-s="Commons">Commons</button><button data-s="iNaturalist">iNaturalist</button></div>
+    <div class="seg" id="gSrc"><button data-s="all" class="on">All</button><button data-s="Commons">Commons</button><button data-s="iNaturalist">iNaturalist</button><button data-s="Web">Flickr+</button></div>
     <div class="seg" id="gSort"><button data-o="top" class="on">Top</button><button data-o="near">Near me</button><button data-o="trail">On trail</button></div>
     <div id="gInfo"></div>
   </div>
@@ -482,6 +482,14 @@ map.on('contextmenu',e=>{const ll=[e.latlng.lat,e.latlng.lng];
 
 /* ---------- photos ---------- */
 function inBox(p,b,pad){return p.lat>=b[0]-pad&&p.lat<=b[1]+pad&&p.lon>=b[2]-pad&&p.lon<=b[3]+pad;}
+function commonsItem(pg){
+ const ii=pg.imageinfo&&pg.imageinfo[0],co=pg.coordinates&&pg.coordinates[0];if(!ii||!ii.thumburl)return null;
+ if(!/^image\/(jpeg|png|webp)/.test(ii.mime||''))return null;
+ const m=ii.extmetadata||{};
+ return {id:'c'+pg.pageid,src:ii.thumburl,big:ii.thumburl.replace(/\/480px-/,'/1280px-'),lat:co?co.lat:null,lon:co?co.lon:null,source:'Commons',site:'Wikimedia Commons',
+  by:strip(m.Artist&&m.Artist.value)||'Unknown',title:strip(m.ImageDescription&&m.ImageDescription.value).slice(0,140)||String(pg.title||'').replace(/^File:/,'').replace(/\.[a-z]+$/i,''),
+  lic:strip(m.LicenseShortName&&m.LicenseShortName.value),date:strip(m.DateTimeOriginal&&m.DateTimeOriginal.value).slice(0,10),link:ii.descriptionurl||'',score:0};
+}
 async function fetchCommons(p){
  const [s,n,w,e]=p.bbox,hM=hav([s,w],[n,w]),wM=hav([s,w],[s,e]);
  const ny=Math.min(3,Math.max(1,Math.ceil(hM/14000))),nx=Math.min(3,Math.max(1,Math.ceil(wM/14000)));
@@ -491,16 +499,29 @@ async function fetchCommons(p){
   const r=Math.min(10000,Math.max(500,Math.round(Math.max(hM/ny,wM/nx)*0.75)));
   const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'geosearch',ggsnamespace:'6',ggscoord:lat+'|'+lon,ggsradius:String(r),ggslimit:'100',prop:'imageinfo|coordinates',iiprop:'url|mime|extmetadata',iiurlwidth:'480'});
   jobs.push(fetch('https://commons.wikimedia.org/w/api.php?'+q).then(x=>x.json()).then(j=>{
-   Object.values((j.query&&j.query.pages)||{}).forEach(pg=>{
-    const ii=pg.imageinfo&&pg.imageinfo[0],co=pg.coordinates&&pg.coordinates[0];if(!ii||!co||!ii.thumburl)return;
-    if(!/^image\/(jpeg|png|webp)/.test(ii.mime||''))return;
-    const m=ii.extmetadata||{};
-    out['c'+pg.pageid]={id:'c'+pg.pageid,src:ii.thumburl,big:ii.thumburl.replace(/\/480px-/,'/1280px-'),lat:co.lat,lon:co.lon,source:'Commons',
-     by:strip(m.Artist&&m.Artist.value)||'Unknown',title:strip(m.ImageDescription&&m.ImageDescription.value)||String(pg.title||'').replace(/^File:/,'').replace(/\.[a-z]+$/i,''),
-     lic:strip(m.LicenseShortName&&m.LicenseShortName.value),date:strip(m.DateTimeOriginal&&m.DateTimeOriginal.value).slice(0,10),link:ii.descriptionurl||'',score:0};
-   });}).catch(()=>{}));
+   Object.values((j.query&&j.query.pages)||{}).forEach(pg=>{const it=commonsItem(pg);if(it&&it.lat!=null&&inBox(it,p.bbox,0.01))out[it.id]=it;});}).catch(()=>{}));
  }
- await Promise.all(jobs);return Object.values(out).filter(x=>inBox(x,p.bbox,0.01));
+ const q=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrsearch:'"'+p.name+'" filetype:bitmap',gsrnamespace:'6',gsrlimit:'100',prop:'imageinfo|coordinates',iiprop:'url|mime|extmetadata',iiurlwidth:'480'});
+ jobs.push(fetch('https://commons.wikimedia.org/w/api.php?'+q).then(x=>x.json()).then(j=>{
+  Object.values((j.query&&j.query.pages)||{}).forEach(pg=>{const it=commonsItem(pg);if(!it||out[it.id])return;if(it.lat!=null&&!inBox(it,p.bbox,0.05)){it.lat=null;it.lon=null;}out[it.id]=it;});}).catch(()=>{}));
+ await Promise.all(jobs);return Object.values(out);
+}
+function coreName(n){return String(n||'').toLowerCase().replace(/\b(state|national|county|regional|recreation|natural)\b/g,' ').replace(/\b(park|area|forest|reserve|preserve|monument)\b/g,' ').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}
+async function fetchOpenverse(p){
+ const core=coreName(p.name),out=[];
+ for(let page=1;page<=5;page++){
+  const q=new URLSearchParams({q:p.name,page_size:'20',page:String(page)});
+  let j;try{const r=await fetch('https://api.openverse.org/v1/images/?'+q);if(!r.ok)break;j=await r.json();}catch(e){break;}
+  (j.results||[]).forEach(x=>{
+   if(x.source==='wikimedia'||!x.url)return;
+   const hay=((x.title||'')+' '+(x.tags||[]).map(t=>t.name).join(' ')).toLowerCase();
+   if(core&&hay.indexOf(core)<0)return;
+   const site=String(x.source||'web').replace(/_/g,' ');
+   out.push({id:'o'+x.id,src:x.thumbnail||x.url,big:x.url,lat:null,lon:null,source:'Web',site:site.charAt(0).toUpperCase()+site.slice(1),
+    by:x.creator||'Unknown',title:x.title||'Photo',lic:((x.license||'')+' '+(x.license_version||'')).toUpperCase().trim(),date:'',link:x.foreign_landing_url||x.url,score:0});});
+  if(!j.page_count||page>=j.page_count)break;
+ }
+ return out;
 }
 async function fetchINat(p){
  const [s,n,w,e]=p.bbox;
@@ -512,26 +533,27 @@ async function fetchINat(p){
    lic:(ph.license_code||'all rights reserved').toUpperCase(),date:o.observed_on||'',link:'https://www.inaturalist.org/observations/'+o.id,score:(o.faves_count||0)+(o.cached_votes_total||0)};});
 }
 async function loadPhotos(force){
- const p=S.park,k='photos:'+parkKey(p);
+ const p=S.park,k='photos2:'+parkKey(p);
  let ph=force?null:LS.get(k,null);
  if(!ph||!ph.length){
   $('photoNote').textContent='Loading photos';
-  const [a,b]=await Promise.allSettled([fetchCommons(p),fetchINat(p)]);
-  ph=[].concat(a.status==='fulfilled'?a.value:[],b.status==='fulfilled'?b.value:[]);
+  const rs=await Promise.allSettled([fetchCommons(p),fetchINat(p),fetchOpenverse(p)]);
+  ph=[].concat(...rs.map(x=>x.status==='fulfilled'?x.value:[]));
   if(ph.length)LS.set(k,ph);
  }
  S.photos=ph||[];renderPhotoPins();
- $('photoNote').textContent=S.photos.length?(S.photos.length.toLocaleString()+' photos in this area'):'No photos found. Reload with signal.';
+ const pinned=S.photos.filter(x=>x.lat!=null).length;
+ $('photoNote').textContent=S.photos.length?(S.photos.length.toLocaleString()+' photos from other people, '+pinned.toLocaleString()+' with a spot on the map'):'No photos found. Reload with signal.';
 }
 function renderPhotoPins(){G.photos.clearLayers();
- S.photos.forEach(ph=>L.circleMarker([ph.lat,ph.lon],{radius:3.5,color:'#1e63d6',weight:1.5,opacity:.8,fillColor:'#fff',fillOpacity:.9,renderer:rend}).on('click',()=>openLB(ph)).addTo(G.photos));}
+ S.photos.filter(ph=>ph.lat!=null).forEach(ph=>L.circleMarker([ph.lat,ph.lon],{radius:3.5,color:'#1e63d6',weight:1.5,opacity:.8,fillColor:'#fff',fillOpacity:.9,renderer:rend}).on('click',()=>openLB(ph)).addTo(G.photos));}
 let gSrc='all',gSort='top';
 function openGallery(sort){if(sort){gSort=sort;}document.querySelectorAll('#gSort button').forEach(b=>b.classList.toggle('on',b.dataset.o===gSort));$('gallery').classList.add('open');renderGrid();}
 function nearLine(ph,pts,m){for(const q of pts)if(hav(q,[ph.lat,ph.lon])<m)return true;return false;}
 function renderGrid(){
  let list=S.photos.filter(p=>gSrc==='all'||p.source===gSrc);let info='';
- if(gSort==='near'){if(S.pos){list=list.slice().sort((a,b)=>hav(S.pos,[a.lat,a.lon])-hav(S.pos,[b.lat,b.lon]));info='Closest to you first';}else info='Tap Me on the map to turn on GPS for this sort';}
- else if(gSort==='trail'){if(S.prof){list=list.filter(p=>nearLine(p,S.prof.pts,150));info='Within about five hundred feet of '+S.sel.title;}else{list=[];info='Pick a trail first, then tap Photos on trail';}}
+ if(gSort==='near'){if(S.pos){list=list.filter(x=>x.lat!=null).sort((a,b)=>hav(S.pos,[a.lat,a.lon])-hav(S.pos,[b.lat,b.lon]));info='Closest to you first';}else info='Tap Me on the map to turn on GPS for this sort';}
+ else if(gSort==='trail'){if(S.prof){list=list.filter(p=>p.lat!=null&&nearLine(p,S.prof.pts,150));info='Within about five hundred feet of '+S.sel.title;}else{list=[];info='Pick a trail first, then tap Photos on trail';}}
  else{list=list.slice().sort((a,b)=>(b.score||0)-(a.score||0));info='Most liked first';}
  $('gInfo').textContent=info+' · '+list.length.toLocaleString()+' photos';
  const g=$('grid');g.innerHTML='';
@@ -543,11 +565,13 @@ document.querySelectorAll('#gSort button').forEach(b=>b.onclick=()=>{gSort=b.dat
 $('gClose').onclick=()=>$('gallery').classList.remove('open');
 let lbPh=null;
 function openLB(ph){lbPh=ph;const im=$('lbImg');im.src=ph.src;const big=new Image();big.onload=()=>{if(lbPh===ph)im.src=ph.big;};big.src=ph.big;
- $('lbCap').innerHTML='<b>'+esc(ph.title)+'</b><br>Photo by '+esc(ph.by)+'<br>'+esc(ph.source)+(ph.lic?' · '+esc(ph.lic):'')+(ph.date?' · '+esc(ph.date):'')+'<br><span id="lbEl">Elevation loading</span>'+esc(distFromMe([ph.lat,ph.lon]));
- elev([[ph.lat,ph.lon]]).then(v=>{const x=$('lbEl');if(x&&lbPh===ph)x.textContent='Taken near '+ft(v[0])+' elevation';}).catch(()=>{const x=$('lbEl');if(x)x.textContent='';});
+ const has=ph.lat!=null;
+ $('lbCap').innerHTML='<b>'+esc(ph.title)+'</b><br>Photo by '+esc(ph.by)+'<br>'+esc(ph.site||ph.source)+(ph.lic?' · '+esc(ph.lic):'')+(ph.date?' · '+esc(ph.date):'')+'<br><span id="lbEl">'+(has?'Elevation loading':'The photographer did not tag where this was taken')+'</span>'+(has?esc(distFromMe([ph.lat,ph.lon])):'');
+ $('lbMap').disabled=!has;$('lbMap').style.opacity=has?'1':'.4';
+ if(has)elev([[ph.lat,ph.lon]]).then(v=>{const x=$('lbEl');if(x&&lbPh===ph)x.textContent='Taken near '+ft(v[0])+' elevation';}).catch(()=>{const x=$('lbEl');if(x)x.textContent='';});
  $('lbSrc').href=ph.link||'#';$('lb').classList.add('open');}
 $('lbClose').onclick=()=>$('lb').classList.remove('open');
-$('lbMap').onclick=()=>{if(!lbPh)return;$('lb').classList.remove('open');$('gallery').classList.remove('open');map.setView([lbPh.lat,lbPh.lon],17);
+$('lbMap').onclick=()=>{if(!lbPh||lbPh.lat==null)return;$('lb').classList.remove('open');$('gallery').classList.remove('open');map.setView([lbPh.lat,lbPh.lon],17);
  L.popup().setLatLng([lbPh.lat,lbPh.lon]).setContent('<b>'+esc(lbPh.title)+'</b><br>Photo by '+esc(lbPh.by)).openOn(map);};
 
 /* ---------- GPS ---------- */

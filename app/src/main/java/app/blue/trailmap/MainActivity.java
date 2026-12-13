@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     static final String UA = "TrailMapAndroid/1.0 (personal offline hiking map)";
     static final String[] CACHE_FIRST = {
             "tile.opentopomap.org", "tile.openstreetmap.org", "server.arcgisonline.com",
-            "s3.amazonaws.com", "upload.wikimedia.org", "static.inaturalist.org", "staticflickr.com"
+            "s3.amazonaws.com", "upload.wikimedia.org", "static.inaturalist.org", "staticflickr.com", "images.pexels.com"
     };
 
     private WebView web;
@@ -215,7 +215,20 @@ public class MainActivity extends Activity {
     }
 
     private int download(String url, Map<String, String> hdr) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        String reqUrl = url;
+        String auth = null;
+        Uri pu = Uri.parse(url);
+        if ("api.pexels.com".equals(pu.getHost()) && pu.getQueryParameter("__key") != null) {
+            auth = pu.getQueryParameter("__key");
+            Uri.Builder nb = pu.buildUpon().clearQuery();
+            for (String name : pu.getQueryParameterNames()) {
+                if (name.equals("__key")) continue;
+                for (String v : pu.getQueryParameters(name)) nb.appendQueryParameter(name, v);
+            }
+            reqUrl = nb.build().toString();
+        }
+        HttpURLConnection c = (HttpURLConnection) new URL(reqUrl).openConnection();
+        if (auth != null) c.setRequestProperty("Authorization", auth);
         c.setConnectTimeout(15000);
         c.setReadTimeout(url.contains("overpass") ? 120000 : 30000);
         c.setInstanceFollowRedirects(true);

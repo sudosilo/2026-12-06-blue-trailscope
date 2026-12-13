@@ -147,6 +147,8 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
     <div class="note" id="photoNote">Loading photos</div>
     <button class="btn" id="openGal">Open photo gallery</button>
     <button class="btn ghost" id="photoReload">Reload photos</button>
+    <div class="row"><input type="text" id="pxKey" placeholder="Pexels API key" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="pxSave">Save</button></div>
+    <div class="note" id="pxNote">Pexels needs a free key from pexels.com/api. Paste it here once and the app pulls Pexels photos for every park.</div>
     <div class="note">Photos come from people who posted them to Wikimedia Commons, iNaturalist, Flickr and other open photo sites. Photos tagged with a spot show as dots on the map.</div>
   </div></details>
 
@@ -169,7 +171,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
   </div></details>
 
   <details><summary>Credits</summary><div class="sec note">
-    Map data from OpenStreetMap contributors. Topo style OpenTopoMap. Satellite imagery Esri World Imagery. Elevation from the AWS Terrain Tiles open dataset, with Open-Meteo as a backup. Park search from Nominatim. Trails from the Overpass API. Photos from Wikimedia Commons, iNaturalist, and Flickr and other sites through Openverse, credited to each photographer.
+    Map data from OpenStreetMap contributors. Topo style OpenTopoMap. Satellite imagery Esri World Imagery. Elevation from the AWS Terrain Tiles open dataset, with Open-Meteo as a backup. Park search from Nominatim. Trails from the Overpass API. Photos from Wikimedia Commons, iNaturalist, Pexels, and Flickr and other sites through Openverse, credited to each photographer.
   </div></details>
 </aside>
 
@@ -185,7 +187,7 @@ a.btn{text-decoration:none;display:flex;align-items:center;justify-content:cente
 <section id="gallery">
   <div id="gHead">
     <div class="row"><b>Photos</b><button class="ib" id="gClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="#1e63d6" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div class="seg" id="gSrc"><button data-s="all" class="on">All</button><button data-s="Commons">Commons</button><button data-s="iNaturalist">iNaturalist</button><button data-s="Web">Flickr+</button></div>
+    <div class="seg" id="gSrc"><button data-s="all" class="on">All</button><button data-s="Commons">Commons</button><button data-s="iNaturalist">iNat</button><button data-s="Web">Flickr+</button><button data-s="Pexels">Pexels</button></div>
     <div class="seg" id="gSort"><button data-o="top" class="on">Top</button><button data-o="near">Near me</button><button data-o="trail">On trail</button></div>
     <div id="gInfo"></div>
   </div>
@@ -532,12 +534,28 @@ async function fetchINat(p){
    by:(o.user&&(o.user.name||o.user.login))||'Unknown',title:(o.taxon&&(o.taxon.preferred_common_name||o.taxon.name))||o.species_guess||'Observation',
    lic:(ph.license_code||'all rights reserved').toUpperCase(),date:o.observed_on||'',link:'https://www.inaturalist.org/observations/'+o.id,score:(o.faves_count||0)+(o.cached_votes_total||0)};});
 }
+async function fetchPexels(p){
+ const key=LS.get('pexels','');if(!key)return [];
+ const out=[];
+ for(let page=1;page<=2;page++){
+  const q=new URLSearchParams({query:p.name,per_page:'80',page:String(page)});
+  let r;
+  if(NATIVE){q.set('__key',key);r=await fetch('https://api.pexels.com/v1/search?'+q);}
+  else r=await fetch('https://api.pexels.com/v1/search?'+q,{headers:{Authorization:key}});
+  if(!r.ok){if(r.status===401||r.status===403)$('pxNote').textContent='Pexels did not accept that key.';break;}
+  const j=await r.json();
+  (j.photos||[]).forEach(x=>{const sr=x.src||{};out.push({id:'x'+x.id,src:sr.medium||sr.small,big:sr.large2x||sr.large||sr.original,lat:null,lon:null,source:'Pexels',site:'Pexels',
+   by:x.photographer||'Unknown',title:x.alt||'Photo',lic:'Pexels License',date:'',link:x.url||'',score:0});});
+  if(!j.next_page)break;
+ }
+ return out;
+}
 async function loadPhotos(force){
  const p=S.park,k='photos2:'+parkKey(p);
  let ph=force?null:LS.get(k,null);
  if(!ph||!ph.length){
   $('photoNote').textContent='Loading photos';
-  const rs=await Promise.allSettled([fetchCommons(p),fetchINat(p),fetchOpenverse(p)]);
+  const rs=await Promise.allSettled([fetchCommons(p),fetchINat(p),fetchOpenverse(p),fetchPexels(p)]);
   ph=[].concat(...rs.map(x=>x.status==='fulfilled'?x.value:[]));
   if(ph.length)LS.set(k,ph);
  }
@@ -703,6 +721,8 @@ $('trlBtn').onclick=()=>openMenu('dTrails');
 $('picBtn').onclick=()=>openGallery();
 $('openGal').onclick=()=>{closeMenu();openGallery();};
 $('photoReload').onclick=()=>{S.photos=[];loadPhotos(true);};
+$('pxKey').value=LS.get('pexels','');
+$('pxSave').onclick=()=>{LS.set('pexels',$('pxKey').value.trim());$('pxNote').textContent=$('pxKey').value.trim()?'Key saved. Loading Pexels photos.':'Key removed.';S.photos=[];loadPhotos(true);};
 document.querySelectorAll('#baseSeg button').forEach(b=>b.onclick=()=>setBase(b.dataset.b));
 ['tTrails','tPois','tPhotos','tBound'].forEach(id=>$(id).onchange=applyToggles);
 const tg=LS.get('toggles',null);if(tg)Object.keys(tg).forEach(k=>{if($(k))$(k).checked=tg[k];});
